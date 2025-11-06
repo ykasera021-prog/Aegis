@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-900">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aegis OS Simulator</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font --><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-user-select: none; /* Disable text selection */
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        
+        /* The smartwatch "chassis" - RECTANGULAR */
+        .watch-case {
+            width: 320px; /* Adjust width for rectangular */
+            height: 380px; /* Adjust height for rectangular */
+            background: linear-gradient(145deg, #1a1a1a, #303030);
+            border-radius: 30px; /* Rounded corners for rectangular */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4), 
+                        inset 0 0 15px rgba(0, 0, 0, 0.6);
+            margin-right: 80px; /* Space between watch and phone */
+        }
+
+        /* The smartwatch "screen" - RECTANGULAR */
+        .watch-screen {
+            width: 290px; /* Screen size */
+            height: 350px; /* Screen size */
+            background-color: #000;
+            border-radius: 20px; /* Rounded corners for rectangular screen */
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Base class for all "pages" on the watch */
+        .aegis-screen {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            transform: scale(1.05); /* Slightly smaller scale for rectangular */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 25px; /* Adjust padding for rectangular */
+            box-sizing: border-box; /* Include padding in height/width */
+        }
+        
+        /* Class for the currently active/visible screen */
+        .aegis-screen.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+        }
+
+        /* App icon styling for the app launcher - VERTICAL LIST */
+        .app-list-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            background-color: #1a1a1a;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+        .app-list-item:hover {
+            background-color: #333;
+            transform: translateX(5px);
+        }
+        .app-list-item .app-icon {
+            width: 48px; /* Smaller icon for list */
+            height: 48px; /* Smaller icon for list */
+            background-color: #333; /* Darker background */
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+        }
+        .app-list-item .app-icon svg {
+            width: 24px; /* Smaller SVG */
+            height: 24px; /* Smaller SVG */
+            color: #ff69b4; /* Pink accent */
+        }
+        .app-list-item span {
+            font-size: 1.1rem;
+            color: #eee;
+        }
+        
+        /* Back button styling for app screens */
+        .back-button {
+            position: absolute;
+            top: 20px; /* Adjust for rectangular */
+            left: 20px; /* Adjust for rectangular */
+            width: 36px; /* Smaller */
+            height: 36px; /* Smaller */
+            background-color: #333;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .back-button:hover {
+            background-color: #555;
+        }
+
+        /* Smartphone Chassis */
+        .phone-case {
+            width: 320px;
+            height: 600px;
+            background: linear-gradient(145deg, #1a1a1a, #303030);
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4), 
+                        inset 0 0 15px rgba(0, 0, 0, 0.6);
+            position: relative;
+        }
+
+        .phone-screen {
+            width: 290px;
+            height: 560px;
+            background-color: #000;
+            border-radius: 30px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 50px; /* Space for notch/status bar */
+        }
+
+        .notch {
+            position: absolute;
+            top: 15px;
+            width: 120px;
+            height: 25px;
+            background-color: #000;
+            border-bottom-left-radius: 15px;
+            border-bottom-right-radius: 15px;
+            z-index: 20;
+        }
+
+        .status-bar {
+            position: absolute;
+            top: 15px;
+            width: calc(100% - 40px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 0.8rem;
+            color: #999;
+            z-index: 15;
+        }
+
+        .aegis-app-header {
+            width: 100%;
+            padding: 15px 25px;
+            background-color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid #333;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ff69b4; /* Pink accent */
+        }
+        .connection-indicator {
+            display: flex;
+            align-items: center;
+            margin-top: 30px;
+            color: #999;
+            font-size: 0.9rem;
+        }
+        .connection-indicator svg {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            color: #ff69b4; /* Pink for connection */
+        }
+
+        /* Phone App List Item */
+        .phone-list-item {
+            width: calc(100% - 40px);
+            margin: 0 auto 10px auto;
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background-color: #1a1a1a;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .phone-list-item:hover {
+            background-color: #2a2a2a;
+        }
+        .phone-list-item .phone-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #333;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        .phone-list-item .phone-icon svg {
+            width: 20px;
+            height: 20px;
+            color: #ff69b4; /* Pink accent */
+        }
+        .phone-list-item span {
+            font-size: 1.1rem;
+            color: #eee;
+        }
+        /* NEW: Family List Item */
+        .family-list-item {
+            background-color: #1a1a1a;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+
+
+        /* Phone Screen Navigation */
+        .phone-screen-view {
+            width: 100%;
+            height: calc(100% - 101px); /* Full height minus header */
+            position: absolute;
+            top: 101px; /* Below header */
+            left: 0;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease-in-out;
+            background-color: #000;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .phone-screen-view.active-phone {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Phone Back Button */
+        .phone-back-button {
+            display: flex;
+            align-items: center;
+            color: #ff69b4;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .phone-back-button svg {
+            width: 20px;
+            height: 20px;
+            margin-right: 5px;
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-label {
+            display: block;
+            color: #aaa;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+        .form-input {
+            width: 100%;
+            background-color: #222;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .form-button-group {
+            display: flex;
+            gap: 10px;
+        }
+        .form-button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            background-color: #333;
+            color: #ccc;
+            border: 2px solid #333;
+            cursor: pointer;
+            text-align: center;
+        }
+        .form-button.selected {
+            background-color: #ff69b4;
+            color: #000;
+            font-weight: bold;
+            border-color: #ff69b4;
+        }
+        .submit-button {
+            width: 100%;
+            padding: 12px;
+            background-color: #ff69b4;
+            color: #000;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            margin-top: 20px;
+        }
+        .submit-button:hover {
+            background-color: #ff85c1;
+        }
+        
+        /* Task List Item */
+        .task-item {
+            background-color: #1a1a1a;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+        .task-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .task-name {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: #fff;
+        }
+        .task-pills {
+            display: flex;
+            gap: 5px;
+        }
+        .task-pill {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+        .pill-priority-high { background-color: #ff4d4d; color: #000; }
+        .pill-difficulty-medium { background-color: #ffcc00; color: #000; }
+        .pill-type-pro { background-color: #4da6ff; color: #000; }
+        .pill-priority-medium { background-color: #ffcc00; color: #000; }
+        .pill-priority-low { background-color: #4da6ff; color: #000; }
+        .pill-time { background-color: #505050; color: #fff; }
+
+        /* Schedule List Item */
+        .schedule-item {
+            background-color: #1a1a1a;
+            padding: 12px 15px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between; /* NEW */
+        }
+        .schedule-left { /* NEW */
+            display: flex;
+            flex-direction: column;
+        }
+        .schedule-time {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #ff69b4;
+        }
+        .schedule-item-task .schedule-name {
+            color: #fff;
+            font-weight: 500;
+        }
+        .schedule-item-rest .schedule-name {
+            color: #84cc16; /* Lime green for rest */
+            font-weight: 500;
+        }
+        
+        /* NEW: Delegate Button Styles */
+        .delegate-task-phone {
+            background-color: #333;
+            color: #ff69b4;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .delegate-task-phone:hover {
+            background-color: #444;
+        }
+        .delegated-to {
+            font-size: 0.9rem;
+            color: #aaa;
+            text-align: right;
+        }
+        .watch-delegate-button {
+            font-size: 0.8rem;
+            color: #ff69b4;
+            text-align: right;
+            padding-top: 4px;
+            cursor: pointer;
+        }
+        .watch-delegated-to {
+            font-size: 0.8rem;
+            color: #aaa;
+            text-align: right;
+            padding-top: 4px;
+        }
+
+        .watch-schedule-item {
+            font-size: 0.9rem;
+            padding: 6px 0;
+            border-bottom: 1px solid #333;
+        }
+        .watch-schedule-time {
+            color: #ff69b4;
+            font-weight: 500;
+        }
+        .watch-schedule-name-task {
+            color: #fff;
+        }
+        .watch-schedule-name-rest {
+            color: #84cc16;
+        }
+
+    </style>
+</head>
+<body class="h-full flex items-center justify-center bg-gray-900 text-gray-200">
+
+    <!-- Smartwatch Body --><div class="watch-case">
+        <!-- Smartwatch Screen --><div class="watch-screen">
+
+            <!-- === SCREEN 1: Watch Face (Default) === --><div id="screen-watchface" class="aegis-screen active" data-target="screen-applauncher">
+                <div class="text-center w-full">
+                    <div class="text-xs font-semibold text-pink-400 tracking-widest">AEGIS OS</div>
+                    <div id="clock-time" class="text-6xl font-bold text-white mt-2">17:11</div>
+                    <div id="clock-seconds" class="text-2xl font-medium text-gray-400" style="height: 30px;">:42</div>
+                    <div id="clock-date" class="text-lg font-medium text-gray-500 mt-2">THU, NOV 6</div>
+                </div>
+            </div>
+
+            <!-- === SCREEN 2: App Launcher === -->
+            <div id="screen-applauncher" class="aegis-screen justify-start pt-10 overflow-y-auto">
+                <div class="w-full h-full flex flex-col items-center">
+                    <div class="text-xl font-bold mb-6 text-pink-400">Apps</div>
+                    
+                    <!-- List -->
+                    <div class="w-full">
+                        
+                        <!-- Home -->
+                        <div class="app-list-item" data-target="screen-watchface">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
+                            </div>
+                            <span>Home</span>
+                        </div>
+
+                        <!-- Schedule -->
+                        <div class="app-list-item" data-target="screen-schedule">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            </div>
+                            <span>Schedule</span>
+                        </div>
+                        
+                        <!-- Sleep -->
+                        <div class="app-list-item" data-target="screen-sleep">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                            </div>
+                            <span>Sleep</span>
+                        </div>
+
+                        <!-- Period Tracker -->
+                        <div class="app-list-item" data-target="screen-periodtracker">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l.94 2.41L15.41 6l-2.41.94L12 9.35l-.94-2.41L8.59 6l2.41-.94L12 2.69z"></path><path d="M20 12.69l.94 2.41L23.41 16l-2.41.94L20 19.35l-.94-2.41L16.59 16l2.41-.94L20 12.69z"></path><path d="M4 12.69l.94 2.41L7.41 16l-2.41.94L4 19.35l-.94-2.41L.59 16l2.41-.94L4 12.69z"></path><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path><path d="M12 16h.01"></path></svg>
+                            </div>
+                            <span>Period Tracker</span>
+                        </div>
+
+                        <!-- Fitness -->
+                        <div class="app-list-item" data-target="screen-fitness">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+                            </div>
+                            <span>Fitness</span>
+                        </div>
+                        
+                        <!-- Settings -->
+                        <div class="app-list-item" data-target="screen-settings">
+                            <div class="app-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                            </div>
+                            <span>Settings</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === SCREEN 3: Fitness App === -->
+            <div id="screen-fitness" class="aegis-screen justify-start pt-20 overflow-y-auto">
+                <!-- Back Button --><div class="back-button" data-target="screen-applauncher">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                
+                <h2 class="text-xl font-bold text-center mb-6 text-pink-400">Fitness</h2>
+                
+                <!-- Fitness Stats --><div class="space-y-4 text-center">
+                    <div>
+                        <div class="text-sm text-gray-400">Steps</div>
+                        <div class="text-4xl font-bold">1,204</div>
+                    </div>
+                    <div>
+                        <div class="text-sm text-gray-400">Heart Rate</div>
+                        <div class="text-4xl font-bold">72<span class="text-2xl text-red-400"> bpm</span></div>
+                    </div>
+                    <div>
+                        <div class="text-sm text-gray-400">Calories</div>
+                        <div class="text-4xl font-bold">85<span class="text-2xl text-orange-400"> kcal</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === SCREEN 4: Settings App === -->
+            <div id="screen-settings" class="aegis-screen justify-start pt-20 overflow-y-auto">
+                <!-- Back Button --><div class="back-button" data-target="screen-applauncher">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                
+                <h2 class="text-xl font-bold text-center mb-6 text-pink-400">Settings</h2>
+                
+                <!-- Settings List --><div class="space-y-3 w-full text-lg">
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Wi-Fi</span>
+                        <span class="text-pink-400">On</span>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Bluetooth</span>
+                        <span class="text-pink-400">On</span>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Display</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Sounds</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </div>
+                    <!-- Added new items to demonstrate scrolling -->
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Battery</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>Storage</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl flex justify-between items-center">
+                        <span>About</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === SCREEN 5: Schedule App === -->
+            <div id="screen-schedule" class="aegis-screen justify-start pt-20 overflow-y-auto">
+                <!-- Back Button --><div class="back-button" data-target="screen-applauncher">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                
+                <h2 class="text-xl font-bold text-center mb-6 text-pink-400">Schedule</h2>
+                <div class="text-center text-gray-400 w-full">
+                    <!-- This container will be filled by JS -->
+                    <div id="watch-schedule-container" class="w-full text-left space-y-2">
+                        <p class="text-gray-600 text-center">No schedule generated. Sync from Aegis app.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === SCREEN 6: Sleep App === --><div id="screen-sleep" class="aegis-screen justify-start pt-20">
+                <!-- Back Button --><div class="back-button" data-target="screen-applauncher">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                
+                <h2 class="text-xl font-bold text-center mb-6 text-pink-400">Sleep</h2>
+                <div class="text-center text-gray-400">
+                    <svg class="w-16 h-16 mx-auto text-gray-300" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    <p class="mt-4 text-lg">Last Night</p>
+                    <p class="text-4xl font-bold text-white">7<span class="text-2xl">h</span> 45<span class="text-2xl">m</span></p>
+                    <p class="text-sm mt-2 text-pink-400">Good Quality</p>
+                </div>
+            </div>
+
+            <!-- === SCREEN 7: Period Tracker App === --><div id="screen-periodtracker" class="aegis-screen justify-start pt-20">
+                <!-- Back Button --><div class="back-button" data-target="screen-applauncher">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                
+                <h2 class="text-xl font-bold text-center mb-6 text-pink-400">Period Tracker</h2>
+                <div class="text-center text-gray-400">
+                    <svg class="w-16 h-16 mx-auto text-gray-300" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l.94 2.41L15.41 6l-2.41.94L12 9.35l-.94-2.41L8.59 6l2.41-.94L12 2.69z"></path><path d="M20 12.69l.94 2.41L23.41 16l-2.41.94L20 19.35l-.94-2.41L16.59 16l2.41-.94L20 12.69z"></path><path d="M4 12.69l.94 2.41L7.41 16l-2.41.94L4 19.35l-.94-2.41L.59 16l2.41-.94L4 12.69z"></path><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path><path d="M12 16h.01"></path></svg>
+                    <p class="mt-4 text-lg">Next Period</p>
+                    <p class="text-3xl font-bold text-white">~ Nov 15</p>
+                    <p class="text-sm mt-2">Set up in Aegis App</p>
+                </div>
+            </div>
+
+            <!-- === SCREEN 8: Delegate Task (Watch) === -->
+            <div id="screen-watch-delegate" class="aegis-screen justify-start pt-10 overflow-y-auto">
+                <div class="back-button" data-target="screen-schedule">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </div>
+                <h2 class="text-lg font-bold text-center mb-4 text-pink-400">Delegate To...</h2>
+                
+                <div id="watch-delegate-list-container" class="w-full">
+                    <!-- JS will fill this -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Smartphone Body --><div class="phone-case">
+        <!-- Phone Notch --><div class="notch"></div>
+        <!-- Phone Screen --><div class="phone-screen">
+            <!-- Status Bar --><div class="status-bar">
+                <span>9:41 AM</span>
+                <div class="flex items-center space-x-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17v-6C7 9.12 8.12 8 10 8c.7 0 1.37.24 1.87.7L20 16" /><path d="M14 14.5V9c0-1.93-1.12-3-3-3-.7 0-1.37.24-1.87.7l-3.23 2.7" /><path d="M10 9v5" /><path d="M17 11v-4" /><path d="M7 17c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3v-2c0-1.1-.9-2-2-2h-3c-1.1 0-2 .9-2 2" /></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.2"/><line x1="21" y1="16" x2="3" y2="16"/><line x1="16.5" y1="18.8" x2="7.5" y2="13.6"/><path d="M4.4 16.8L2.1 9.6c-.3-.8.1-1.6.9-1.9l10.7-4.1c.8-.3 1.6.1 1.9.9l2.3 7.2c.3.8-.1 1.6-.9 1.9L5.3 17.7c-.8.3-1.6-.1-1.9-.9z"/></svg>
+                    <span>100%</span>
+                </div>
+            </div>
+            
+            <div class="aegis-app-header">
+                Aegis Companion
+            </div>
+            <!-- Phone Screens -->
+
+            <!-- SCREEN: Main Menu (Default) -->
+            <div id="phone-screen-main" class="phone-screen-view active-phone pt-0">
+                <!-- Tasks -->
+                <div class="phone-list-item" data-target-phone="phone-screen-tasks">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                    </div>
+                    <span>Tasks</span>
+                </div>
+                <!-- Schedule -->
+                <div class="phone-list-item" data-target-phone="phone-screen-schedule">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    </div>
+                    <span>Schedule</span>
+                </div>
+                <!-- Sleep -->
+                <div class="phone-list-item" data-target-phone="phone-screen-sleep">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    </div>
+                    <span>Sleep</span>
+                </div>
+                <!-- Period Tracker -->
+                <div class="phone-list-item" data-target-phone="phone-screen-period-tracker">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l.94 2.41L15.41 6l-2.41.94L12 9.35l-.94-2.41L8.59 6l2.41-.94L12 2.69z"></path><path d="M20 12.69l.94 2.41L23.41 16l-2.41.94L20 19.35l-.94-2.41L16.59 16l2.41-.94L20 12.69z"></path><path d="M4 12.69l.94 2.41L7.41 16l-2.41.94L4 19.35l-.94-2.41L.59 16l2.41-.94L4 12.69z"></path><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path><path d="M12 16h.01"></path></svg>
+                    </div>
+                    <span>Period Tracker</span>
+                </div>
+                <!-- Fitness -->
+                <div class="phone-list-item" data-target-phone="phone-screen-fitness">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+                    </div>
+                    <span>Fitness</span>
+                </div>
+                <!-- Family (NEW) -->
+                <div class="phone-list-item" data-target-phone="phone-screen-family">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                    <span>Family</span>
+                </div>
+                <!-- Watch Settings -->
+                <div class="phone-list-item" data-target-phone="phone-screen-watch-settings">
+                    <div class="phone-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                    </div>
+                    <span>Watch Settings</span>
+                </div>
+            </div>
+
+            <!-- SCREEN: Tasks -->
+            <div id="phone-screen-tasks" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <div class="submit-button mb-6" data-target-phone="phone-screen-new-task">
+                    Add New Task
+                </div>
+
+                <!-- Existing Tasks List -->
+                <!-- This container will be filled by JS -->
+                <div id="task-list-container">
+                    <!-- JS will fill this -->
+                </div>
+
+            </div>
+
+            <!-- SCREEN: New Task Form -->
+            <div id="phone-screen-new-task" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-tasks">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back to Tasks</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">New Task</h2>
+                
+                <form>
+                    <div class="form-group">
+                        <label class="form-label" for="task-name">Task Name</label>
+                        <input class="form-input" type="text" id="task-name" placeholder="e.g., Water the plants">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Priority</label>
+                        <div class="form-button-group" id="task-priority">
+                            <div class="form-button selected" data-value="Low">Low</div>
+                            <div class="form-button" data-value="Medium">Medium</div>
+                            <div class="form-button" data-value="High">High</div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Difficulty</label>
+                        <div class="form-button-group" id="task-difficulty">
+                            <div class="form-button selected" data-value="Low">Low</div>
+                            <div class="form-button" data-value="Medium">Medium</div>
+                            <div class="form-button" data-value="High">High</div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <div class="form-button-group" id="task-type">
+                            <div class="form-button selected" data-value="Home">Home</div>
+                            <div class="form-button" data-value="Professional">Professional</div>
+                            <div class="form-button" data-value="Other">Other</div>
+                        </div>
+                    </div>
+                    <!-- NEW: Default Task -->
+                    <div class="form-group">
+                        <label class="form-label">Default Task (Daily)</label>
+                        <div class="form-button-group" id="task-default">
+                            <div class="form-button selected" data-value="No">No</div>
+                            <div class="form-button" data-value="Yes">Yes</div>
+                        </div>
+                    </div>
+                    <!-- NEW: Estimated Time -->
+                    <div class="form-group">
+                        <label class="form-label">Estimated Time (mins)</label>
+                        <div class="form-button-group" id="task-time">
+                            <div class="form-button" data-value="30">30m</div>
+                            <div class="form-button selected" data-value="60">60m</div>
+                            <div class="form-button" data-value="90">90m</div>
+                            <div class="form-button" data-value="120">120m</div>
+                        </div>
+                    </div>
+                    <!-- NEW: Fixed Time Slot -->
+                    <div class="form-group">
+                        <label class="form-label">Fixed Time Slot (Optional)</label>
+                        <select class="form-input" id="task-fixed-time">
+                            <option value="">None (Flexible)</option>
+                            <option value="09:00">9:00 AM</option>
+                            <option value="09:30">9:30 AM</option>
+                            <option value="10:00">10:00 AM</option>
+                            <option value="10:30">10:30 AM</option>
+                            <option value="11:00">11:00 AM</option>
+                            <option value="11:30">11:30 AM</option>
+                            <option value="12:00">12:00 PM</option>
+                            <option value="12:30">12:30 PM</option>
+                            <option value="13:00">1:00 PM</option>
+                            <option value="13:30">1:30 PM</option>
+                            <option value="14:00">2:00 PM</option>
+                            <option value="14:30">2:30 PM</option>
+                            <option value="15:00">3:00 PM</option>
+                            <option value="15:30">3:30 PM</option>
+                            <option value="16:00">4:00 PM</option>
+                            <option value="16:30">4:30 PM</option>
+                        </select>
+                    </div>
+                    <!-- Changed: Button now has an ID and no data-target -->
+                    <div class="submit-button" id="save-task-button">
+                        Save Task
+                    </div>
+                </form>
+            </div>
+
+            <!-- SCREEN: Schedule -->
+            <div id="phone-screen-schedule" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Schedule</h2>
+                <!-- NEW: Generate Button and Schedule Container -->
+                <div class="submit-button" id="generate-schedule-button">
+                    Generate Today's Schedule
+                </div>
+                <div id="phone-schedule-container" class="mt-6 space-y-3">
+                    <p class="text-gray-600 text-center">Click generate to build your schedule.</p>
+                </div>
+            </div>
+
+            <!-- SCREEN: Sleep -->
+            <div id="phone-screen-sleep" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Sleep Details</h2>
+                <div class="bg-gray-800 p-4 rounded-lg">
+                    <p class="text-lg">Last Night: <span class="text-white font-bold">7h 45m</span></p>
+                    <p class="text-md text-pink-400">Quality: <span class="text-white font-bold">Good</span></p>
+                    <p class="text-sm text-gray-400 mt-2">Deep: 2h 15m</p>
+                    <p class="text-sm text-gray-400">Light: 4h 30m</p>
+                    <p class="text-sm text-gray-400">REM: 1h 0m</p>
+                </div>
+                <p class="text-gray-400 mt-4">Sleep history graphs would go here.</p>
+            </div>
+
+            <!-- SCREEN: Period Tracker STATUS (was Setup) -->
+            <div id="phone-screen-period-tracker" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Period Tracker</h2>
+                
+                <div class="text-center p-6 bg-gray-800 rounded-lg">
+                    <svg class="w-16 h-16 mx-auto text-pink-400" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path><path d="M12 16h.01"></path></svg>
+                    <p class="mt-4 text-lg">Today's Status (Simulated)</p>
+                    <p class="text-3xl font-bold text-white">On Period</p>
+                    <p class="text-sm mt-2 text-gray-400">Fatigue levels may be higher.</p>
+                </div>
+
+                <div class="submit-button mt-6" data-target-phone="phone-screen-period-setup">
+                    Update Setup
+                </div>
+            </div>
+
+            <!-- NEW SCREEN: Period Tracker Setup -->
+            <div id="phone-screen-period-setup" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-period-tracker">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back to Status</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Period Tracker Setup</h2>
+                
+                <form>
+                    <div class="form-group">
+                        <label class="form-label" for="age">Age</label>
+                        <input class="form-input" type="number" id="age" placeholder="28">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="last-period">Last Period Start Date</label>
+                        <input class="form-input" type="date" id="last-period">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cycle-length">Average Menstrual Cycle (days)</label>
+                        <input class="form-input" type="number" id="cycle-length" placeholder="28">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="period-length">Average Period Length (days)</label>
+                        <input class="form-input" type="number" id="period-length" placeholder="5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Pregnant or not?</label>
+                        <div class="form-button-group" id="task-pregnant">
+                            <div class="form-button selected" data-value="No">No</div>
+                            <div class="form-button" data-value="Yes">Yes</div>
+                        </div>
+                    </div>
+                    <div class="submit-button" data-target-phone="phone-screen-period-tracker">
+                        Save Setup
+                    </div>
+                </form>
+            </div>
+
+            <!-- SCREEN: Fitness -->
+            <div id="phone-screen-fitness" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Fitness Details</h2>
+                
+                <div class="bg-gray-800 p-4 rounded-lg mb-4">
+                    <p class="text-lg">Steps Today</p>
+                    <p class="text-4xl font-bold text-white">1,204</p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-lg mb-4">
+                    <p class="text-lg">Current Heart Rate</p>
+                    <p class="text-4xl font-bold text-white">72 <span class="text-xl text-red-400">bpm</span></p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-lg">
+                    <p class="text-lg">Calories Burned</p>
+                    <p class="text-4xl font-bold text-white">85 <span class="text-xl text-orange-400">kcal</span></p>
+
+                </div>
+                <p class="text-gray-400 mt-4">Fitness history graphs would go here.</p>
+            </div>
+            
+            <!-- SCREEN: Family (NEW) -->
+            <div id="phone-screen-family" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Family Members</h2>
+                
+                <div class="submit-button mb-6" data-target-phone="phone-screen-new-family-member">
+                    Add New Member
+                </div>
+                
+                <div id="family-list-container" class="space-y-3">
+                    <!-- JS will fill this -->
+                </div>
+            </div>
+
+            <!-- SCREEN: New Family Member (NEW) -->
+            <div id="phone-screen-new-family-member" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-family">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back to Family</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">New Family Member</h2>
+                <form>
+                    <div class="form-group">
+                        <label class="form-label" for="family-member-name">Member's Name</label>
+                        <input class="form-input" type="text" id="family-member-name" placeholder="e.g., Alex">
+                    </div>
+                    <div class="submit-button" id="save-family-member-button">
+                        Save Member
+                    </div>
+                </form>
+            </div>
+
+            <!-- SCREEN: Delegate Task (NEW) -->
+            <div id="phone-screen-delegate" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-schedule">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back to Schedule</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Delegate Task To...</h2>
+                
+                <div id="phone-delegate-list-container" class="space-y-3">
+                    <!-- JS will fill this -->
+                </div>
+            </div>
+
+            <!-- SCREEN: Watch Settings -->
+            <div id="phone-screen-watch-settings" class="phone-screen-view">
+                <div class="phone-back-button" data-target-phone="phone-screen-main">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    <span>Back</span>
+                </div>
+                <h2 class="text-2xl font-bold text-pink-400 mb-6">Watch Settings</h2>
+                
+                <div class="phone-list-item" style="width: 100%;">
+                    <div class="phone-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15s-3-3-6-3-6 3-6 3"/><path d="M12 18c-2.67 0-5-1.33-5-3s2.33-3 5-3 5 1.33 5 3-2.33 3-5 3z"/><path d="M21 15v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5"/><path d="M21 10V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v5"/><line x1="12" y1="18" x2="12" y2="22"/></svg></div>
+                    <span>Watch Faces</span>
+                </div>
+                <div class="phone-list-item" style="width: 100%;">
+                    <div class="phone-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></div>
+                    <span>Notifications</span>
+                </div>
+                <div class="phone-list-item" style="width: 100%;">
+                    <div class="phone-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></div>
+                    <span>Sounds & Haptics</span>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const timeEl = document.getElementById('clock-time');
+            const secondsEl = document.getElementById('clock-seconds');
+            const dateEl = document.getElementById('clock-date');
+            
+            // Watch Navigation
+            const allScreens = document.querySelectorAll('.aegis-screen');
+            const navigationElements = document.querySelectorAll('[data-target]');
+            
+            // Phone Navigation
+            const allPhoneScreens = document.querySelectorAll('.phone-screen-view');
+            const phoneNavigationElements = document.querySelectorAll('[data-target-phone]');
+
+            // --- App State (NEW) ---
+            const globalState = {
+                tasks: [
+                    // FIX: Added delegatedTo: null to all initial tasks
+                    { id: 1, name: "Finalize Report", priority: "High", difficulty: "High", type: "Professional", time: 60, isDefault: false, fixedTime: null, delegatedTo: null },
+                    { id: 2, name: "Buy Groceries", priority: "Medium", difficulty: "Medium", type: "Home", time: 30, isDefault: false, fixedTime: null, delegatedTo: null },
+                    { id: 3, name: "Walk the dog", priority: "Low", difficulty: "Low", type: "Home", time: 30, isDefault: true, fixedTime: null, delegatedTo: null },
+                    { id: 4, name: "Prep team slides", priority: "High", difficulty: "Medium", type: "Professional", time: 90, isDefault: false, fixedTime: null, delegatedTo: null },
+                    { id: 5, name: "Team Meeting", priority: "High", difficulty: "Low", type: "Professional", time: 60, isDefault: false, fixedTime: "10:00", delegatedTo: null },
+                    { id: 6, name: "Doctor's Appointment", priority: "High", difficulty: "Low", type: "Other", time: 45, isDefault: false, fixedTime: "14:00", delegatedTo: null },
+                ],
+                sleep: { hours: 7.5, quality: "Good" },
+                period: { onPeriod: true }, // Simulated data
+                schedule: [],
+                family: [ // NEW
+                    { id: 101, name: "Spouse" },
+                    { id: 102, name: "Alex" }
+                ],
+                taskToDelegate: null // NEW
+            };
+
+            // --- Helper Functions (NEW) ---
+            
+            // Formats a Date object to "10:30 AM"
+            function formatTime(date) {
+                return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+            }
+
+            // Adds minutes to a Date object
+            function addMinutes(date, minutes) {
+                return new Date(date.getTime() + minutes * 60000);
+            }
+
+            // --- Render Functions (NEW) ---
+
+            // Renders the task list on the phone
+            function renderTasks() {
+                const container = document.getElementById('task-list-container');
+                if (!container) return;
+                
+                container.innerHTML = ''; // Clear list
+                
+                if (globalState.tasks.length === 0) {
+                    container.innerHTML = `<p class="text-gray-600 text-center">No tasks added.</p>`;
+                    return;
+                }
+
+                globalState.tasks.forEach(task => {
+                    let priorityPill = '';
+                    if (task.priority === 'High') priorityPill = `<span class="task-pill pill-priority-high">High</span>`;
+                    else if (task.priority === 'Medium') priorityPill = `<span class="task-pill pill-priority-medium">Medium</span>`;
+                    else priorityPill = `<span class="task-pill pill-priority-low">Low</span>`;
+
+                    const taskEl = document.createElement('div');
+                    taskEl.className = 'task-item';
+                    taskEl.innerHTML = `
+                        <div class="task-item-header">
+                            <span class="task-name">${task.name}</span>
+                            <div class="task-pills">
+                                ${priorityPill}
+                                <span class="task-pill pill-time">${task.time}m</span>
+                            </div>
+                        </div>
+                        <p class="text-sm text-gray-400">Diff: ${task.difficulty} / Type: ${task.type}</p>
+                        ${task.fixedTime ? `<p class="text-sm text-pink-400 font-bold">Fixed: ${task.fixedTime}</p>` : ''}
+                        ${task.delegatedTo ? `<p class="text-sm text-green-400 font-bold">Delegated to: ${task.delegatedTo}</p>` : ''}
+                    `;
+                    container.appendChild(taskEl);
+                });
+            }
+
+            // Renders the schedule on the phone
+            function renderPhoneSchedule() {
+                const container = document.getElementById('phone-schedule-container');
+                if (!container) return;
+                
+                container.innerHTML = ''; // Clear list
+                
+                if (globalState.schedule.length === 0) {
+                    container.innerHTML = `<p class="text-gray-600 text-center">Click generate to build your schedule.</p>`;
+                    return;
+                }
+
+                globalState.schedule.forEach(item => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = `schedule-item ${item.type === 'task' ? 'schedule-item-task' : 'schedule-item-rest'}`;
+                    
+                    if (item.type === 'task') {
+                        itemEl.innerHTML = `
+                            <div class="schedule-left">
+                                <span class="schedule-time">${formatTime(item.startTime)} - ${formatTime(item.endTime)}</span>
+                                <span class="schedule-name">${item.name}</span>
+                            </div>
+                            <div class="schedule-right">
+                                ${!item.delegatedTo ? 
+                                    `<div class="delegate-task-phone" data-task-id="${item.id}">Delegate</div>` :
+                                    `<div class="delegated-to">To: ${item.delegatedTo}</div>`
+                                }
+                            </div>
+                        `;
+                    } else { // Rest item
+                        itemEl.innerHTML = `
+                            <div class="schedule-left">
+                                <span class="schedule-time">${formatTime(item.startTime)} - ${formatTime(item.endTime)}</span>
+                                <span class="schedule-name">${item.name}</span>
+                            </div>
+                        `;
+                    }
+                    container.appendChild(itemEl);
+                });
+            }
+
+            // Renders the schedule on the watch
+            function renderWatchSchedule() {
+                const container = document.getElementById('watch-schedule-container');
+                if (!container) return;
+                
+                container.innerHTML = ''; // Clear list
+                
+                if (globalState.schedule.length === 0) {
+                    container.innerHTML = `<p class="text-gray-600 text-center">No schedule generated. Sync from Aegis app.</p>`;
+                    return;
+                }
+
+                globalState.schedule.forEach(item => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'watch-schedule-item';
+                    const nameClass = item.type === 'task' ? 'watch-schedule-name-task' : 'watch-schedule-name-rest';
+                    
+                    if (item.type === 'task') {
+                        itemEl.innerHTML = `
+                            <div class="watch-schedule-time">${formatTime(item.startTime)}</div>
+                            <div class="${nameClass} ml-4">${item.name}</div>
+                            ${!item.delegatedTo ? 
+                                `<div class="watch-delegate-button" data-task-id="${item.id}">Delegate</div>` :
+                                `<div class="watch-delegated-to">To: ${item.delegatedTo}</div>`
+                            }
+                        `;
+                    } else { // Rest item
+                        itemEl.innerHTML = `
+                            <div class="watch-schedule-time">${formatTime(item.startTime)}</div>
+                            <div class="${nameClass} ml-4">${item.name}</div>
+                        `;
+                    }
+                    container.appendChild(itemEl);
+                });
+            }
+            
+            // NEW RENDER FUNCTIONS
+            function renderFamilyList() {
+                const container = document.getElementById('family-list-container');
+                if (!container) return;
+                container.innerHTML = '';
+                globalState.family.forEach(member => {
+                    const memberEl = document.createElement('div');
+                    memberEl.className = 'family-list-item';
+                    memberEl.innerHTML = `<span>${member.name}</span>`;
+                    container.appendChild(memberEl);
+                });
+            }
+
+            function renderDelegationList(screenId) {
+                const container = document.getElementById(screenId);
+                if (!container) return;
+                container.innerHTML = '';
+                globalState.family.forEach(member => {
+                    const memberEl = document.createElement('div');
+                    memberEl.className = 'phone-list-item delegate-member-select';
+                    memberEl.style.width = '100%';
+                    memberEl.dataset.name = member.name;
+                    // FIX: Replaced '...' with actual SVG code
+                    memberEl.innerHTML = `<div class="phone-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4Z"/><path d="M12 11v4"/><path d="M12 7v.01"/></svg></div><span>${member.name}</span>`;
+                    container.appendChild(memberEl);
+                });
+                // Add event listeners for new buttons
+                container.querySelectorAll('.delegate-member-select').forEach(el => {
+                    el.addEventListener('click', () => {
+                        delegateTask(el.dataset.name);
+                    });
+                });
+            }
+
+            function renderWatchDelegationList() {
+                const container = document.getElementById('watch-delegate-list-container');
+                if (!container) return;
+                container.innerHTML = '';
+                globalState.family.forEach(member => {
+                    const memberEl = document.createElement('div');
+                    memberEl.className = 'app-list-item delegate-watch-member-select';
+                    memberEl.dataset.name = member.name;
+                    // FIX: Replaced '...' with actual SVG code
+                    memberEl.innerHTML = `<div class="app-icon" style="width: 40px; height: 40px;"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v6a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4Z"/><path d="M12 11v4"/><path d="M12 7v.01"/></svg></div><span>${member.name}</span>`;
+                    container.appendChild(memberEl);
+                });
+                // Add event listeners for new buttons
+                container.querySelectorAll('.delegate-watch-member-select').forEach(el => {
+                    el.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        delegateTask(el.dataset.name);
+                    });
+                });
+            }
+
+            // --- "AI" Scheduler Logic (UPGRADED) ---
+            function generateAegisSchedule() {
+                // 1. Calculate Fatigue & Set Rest
+                let fatigueLevel = 'Low';
+                let fatigueScore = 0;
+                if (globalState.sleep.hours < 6) fatigueScore += 2;
+                else if (globalState.sleep.hours < 7) fatigueScore += 1;
+                if (globalState.period.onPeriod) fatigueScore += 2;
+                
+                if (fatigueScore >= 3) fatigueLevel = 'High';
+                else if (fatigueScore >= 1) fatigueLevel = 'Medium';
+                
+                let restFrequency, restDuration;
+                if (fatigueLevel === 'High') { (restFrequency = 45), (restDuration = 20); }
+                else if (fatigueLevel === 'Medium') { (restFrequency = 60), (restDuration = 15); }
+                else { (restFrequency = 90), (restDuration = 10); }
+
+                // 2. Separate Tasks
+                const tasksToSchedule = [...globalState.tasks];
+                const schedule = [];
+                const priorityMap = { 'High': 3, 'Medium': 2, 'Low': 1 };
+                
+                let fixedTasks = tasksToSchedule.filter(t => t.fixedTime).sort((a,b) => a.fixedTime.localeCompare(b.fixedTime));
+                let flexibleTasks = tasksToSchedule.filter(t => !t.fixedTime).sort((a,b) => priorityMap[b.priority] - priorityMap[a.priority]);
+                
+                let currentTime = new Date(); currentTime.setHours(9, 0, 0, 0);
+                let scheduleEndTime = new Date(); scheduleEndTime.setHours(17, 0, 0, 0);
+
+                // 3. Place Fixed Tasks on Schedule first
+                fixedTasks.forEach(task => {
+                    const [hour, minute] = task.fixedTime.split(':').map(Number);
+                    let taskStartTime = new Date(currentTime); taskStartTime.setHours(hour, minute, 0, 0);
+                    let taskEndTime = addMinutes(taskStartTime, task.time);
+                    schedule.push({ 
+                        type: 'task', 
+                        name: task.name, 
+                        startTime: taskStartTime, 
+                        endTime: taskEndTime, 
+                        id: task.id, 
+                        delegatedTo: task.delegatedTo || null // FIX: Added this
+                    });
+                });
+                
+                // Sort schedule by time to ensure it's a correct skeleton
+                schedule.sort((a,b) => a.startTime - b.startTime);
+
+                // 4. Fill Gaps with Flexible Tasks
+                currentTime.setHours(9, 0, 0, 0); // Reset currentTime to start of day
+                let timeWorkedSinceRest = 0;
+                let scheduleIndex = 0; // To track which fixed item is next
+
+                while (flexibleTasks.length > 0 && currentTime < scheduleEndTime) {
+                    let gapStart = new Date(currentTime);
+                    let gapEnd = schedule[scheduleIndex] ? new Date(schedule[scheduleIndex].startTime) : new Date(scheduleEndTime);
+                    
+                    let taskToFit = flexibleTasks[0]; // Get highest priority task
+                    
+                    // Check if we need rest
+                    let needsRest = timeWorkedSinceRest >= restFrequency;
+                    if (needsRest) {
+                        let restEnd = addMinutes(gapStart, restDuration);
+                        if (restEnd <= gapEnd) { // Rest fits in gap
+                            schedule.push({ type: 'rest', name: 'Rest', startTime: new Date(gapStart), endTime: new Date(restEnd) });
+                            currentTime = new Date(restEnd);
+                            timeWorkedSinceRest = 0;
+                            continue; // Re-evaluate same gap
+                        }
+                    }
+
+                    // Check if task fits
+                    let taskEnd = addMinutes(gapStart, taskToFit.time);
+                    if (taskEnd <= gapEnd) { // Task fits
+                        schedule.push({ 
+                            type: 'task', 
+                            name: taskToFit.name, 
+                            startTime: new Date(gapStart), 
+                            endTime: new Date(taskEnd), 
+                            id: taskToFit.id,
+                            delegatedTo: taskToFit.delegatedTo || null // FIX: Added this
+                        });
+                        currentTime = new Date(taskEnd);
+                        timeWorkedSinceRest += taskToFit.time;
+                        flexibleTasks.shift(); // Remove task from list
+                        continue; // Re-evaluate same gap
+                    }
+
+                    // If we're here, neither rest nor task fits. Move to the next gap.
+                    if (schedule[scheduleIndex]) {
+                        currentTime = new Date(schedule[scheduleIndex].endTime);
+                        scheduleIndex++;
+                    } else {
+                        break; // No more gaps, end of day
+                    }
+                    timeWorkedSinceRest = 0; // Reset fatigue after a hard block
+                }
+
+                // 5. Render
+                globalState.schedule = schedule.sort((a,b) => a.startTime - b.startTime);
+                renderPhoneSchedule();
+                renderWatchSchedule();
+            }
+
+
+            // --- Task & Family Logic (NEW) ---
+            function saveTask() {
+                const name = document.getElementById('task-name').value;
+                if (!name) return; // Don't save empty task
+
+                const priority = document.querySelector('#task-priority .selected').dataset.value;
+                const difficulty = document.querySelector('#task-difficulty .selected').dataset.value;
+                const type = document.querySelector('#task-type .selected').dataset.value;
+                const time = parseInt(document.querySelector('#task-time .selected').dataset.value, 10);
+                const isDefault = document.querySelector('#task-default .selected').dataset.value === 'Yes';
+                const fixedTime = document.getElementById('task-fixed-time').value || null;
+
+                const newTask = {
+                    id: Date.now(),
+                    name: name,
+                    priority: priority,
+                    difficulty: difficulty,
+                    type: type,
+                    time: time,
+                    isDefault: isDefault,
+                    fixedTime: fixedTime,
+                    delegatedTo: null // FIX: Added this
+                };
+
+                globalState.tasks.push(newTask);
+                renderTasks(); // Update the task list
+                
+                // Clear form
+                document.getElementById('task-name').value = '';
+                
+                // Navigate back to task list
+                navigateToPhoneScreen('phone-screen-tasks');
+            }
+
+            function saveFamilyMember() {
+                const nameInput = document.getElementById('family-member-name');
+                if (!nameInput || !nameInput.value) return;
+                
+                globalState.family.push({ id: Date.now(), name: nameInput.value });
+                nameInput.value = '';
+                renderFamilyList();
+                navigateToPhoneScreen('phone-screen-family');
+            }
+
+            function delegateTask(familyMemberName) {
+                if (!globalState.taskToDelegate) return;
+
+                // Update task in global tasks list
+                const taskInGlobal = globalState.tasks.find(task => task.id === globalState.taskToDelegate);
+                if (taskInGlobal) taskInGlobal.delegatedTo = familyMemberName;
+                
+                // Update task in schedule
+                const taskInSchedule = globalState.schedule.find(item => item.id === globalState.taskToDelegate);
+                if (taskInSchedule) taskInSchedule.delegatedTo = familyMemberName;
+
+                // Clear state
+                globalState.taskToDelegate = null;
+                
+                // Re-render schedules
+                renderPhoneSchedule();
+                renderWatchSchedule();
+                
+                // Go back to the schedule
+                navigateTo('screen-schedule');
+        
+        navigateToPhoneScreen('phone-screen-schedule');
+            }
+
+            // --- Clock Function ---
+            function updateTime() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                
+                // Format date: e.g., "THU, NOV 6"
+                const dateString = now.toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric'
+                }).toUpperCase();
+
+                if (timeEl) {
+                    timeEl.textContent = `${hours}:${minutes}`;
+                }
+                if (secondsEl) {
+                    secondsEl.textContent = `:${seconds}`;
+                }
+                if (dateEl) {
+                    dateEl.textContent = dateString;
+                }
+            }
+
+            // --- Watch Navigation Function ---
+            function navigateTo(screenId) {
+                // Hide all screens
+                allScreens.forEach(screen => {
+                    screen.classList.remove('active');
+                });
+
+                // Show the target screen
+                const targetScreen = document.getElementById(screenId);
+                if (targetScreen) {
+                    targetScreen.classList.add('active');
+                }
+
+                // (NEW) Special render logic
+                if (screenId === 'screen-schedule') renderWatchSchedule();
+                if (screenId === 'screen-watch-delegate') renderWatchDelegationList(); // NEW
+            }
+
+            // --- Phone Navigation Function ---
+            function navigateToPhoneScreen(screenId) {
+                // Hide all phone screens
+                allPhoneScreens.forEach(screen => {
+                    screen.classList.remove('active-phone');
+                });
+
+                // Show the target phone screen
+                const targetScreen = document.getElementById(screenId);
+                if (targetScreen) {
+                    targetScreen.classList.add('active-phone');
+                }
+
+                // (NEW) Special render logic
+                if (screenId === 'phone-screen-tasks') renderTasks();
+                if (screenId === 'phone-screen-schedule') renderPhoneSchedule();
+                if (screenId === 'phone-screen-family') renderFamilyList(); // NEW
+                if (screenId === 'phone-screen-delegate') renderDelegationList('phone-delegate-list-container'); // NEW
+            }
+
+            // --- Event Listeners ---
+            
+            // Add click listeners to all watch navigation elements
+            navigationElements.forEach(el => {
+                el.addEventListener('click', (e) => {
+                    // Stop event from bubbling up to parent elements
+                    e.stopPropagation(); 
+                    
+                    const targetScreenId = el.dataset.target;
+                    navigateTo(targetScreenId);
+                });
+            });
+
+            // Add click listeners to all phone navigation elements
+            phoneNavigationElements.forEach(el => {
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const targetScreenId = el.dataset.targetPhone;
+                    navigateToPhoneScreen(targetScreenId);
+                });
+            });
+            
+            // Add listeners for form button groups
+            document.querySelectorAll('.form-button-group').forEach(group => {
+                group.querySelectorAll('.form-button').forEach(button => {
+                    button.addEventListener('click', () => {
+                        // Remove 'selected' from siblings
+                        group.querySelectorAll('.form-button').forEach(btn => btn.classList.remove('selected'));
+                        // Add 'selected' to clicked button
+                        button.classList.add('selected');
+                    });
+                });
+            });
+
+            // (NEW) Add listener for Save Task button
+            const saveTaskBtn = document.getElementById('save-task-button');
+            if (saveTaskBtn) {
+                saveTaskBtn.addEventListener('click', (e) => {
+                    e.preventDefault(); // Stop form submission
+                    saveTask();
+                });
+            }
+
+            // (NEW) Add listener for Generate Schedule button
+            const genScheduleBtn = document.getElementById('generate-schedule-button');
+            if (genScheduleBtn) {
+                genScheduleBtn.addEventListener('click', generateAegisSchedule);
+            }
+            
+            // (NEW) Save Family Member button
+            const saveFamilyBtn = document.getElementById('save-family-member-button');
+            if (saveFamilyBtn) {
+                saveFamilyBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    saveFamilyMember();
+                });
+            }
+
+            // (NEW) Delegate Listeners (Event Delegation)
+            // Phone
+            document.getElementById('phone-schedule-container').addEventListener('click', (e) => {
+                const delegateButton = e.target.closest('.delegate-task-phone');
+                if (delegateButton) {
+                    const taskId = parseInt(delegateButton.dataset.taskId, 10);
+                    globalState.taskToDelegate = taskId;
+                    navigateToPhoneScreen('phone-screen-delegate');
+                }
+            });
+            
+            // Watch
+            document.getElementById('watch-schedule-container').addEventListener('click', (e) => {
+                const delegateButton = e.target.closest('.watch-delegate-button');
+                if (delegateButton) {
+                    e.stopPropagation();
+                    const taskId = parseInt(delegateButton.dataset.taskId, 10);
+                    globalState.taskToDelegate = taskId;
+                    navigateTo('screen-watch-delegate');
+                }
+            });
+
+            // --- Initialization ---
+            updateTime(); 
+            setInterval(updateTime, 1000); 
+            renderTasks();
+            renderFamilyList();
+        });
+    </script>
+
+</body>
+</html>
